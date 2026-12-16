@@ -1,0 +1,24 @@
+@import "tailwindcss";
+@import "@fontsource/noto-sans/400.css";
+@import "@fontsource/noto-sans/700.css";
+@import "@fontsource/noto-sans-gujarati/400.css";
+@import "@fontsource/noto-sans-gujarati/700.css";
+
+@theme {
+  --font-sans: "Noto Sans", "Noto Sans Gujarati", system-ui, sans-serif;
+  --color-ink: #10201f;
+  --color-brand: #0d7c66;
+  --color-brand-2: #0a6352;
+  --color-paper: #f4f7f7;
+  --color-hl: #ffd400;
+}
+
+html { font-size: 20px; }
+body { @apply bg-paper text-ink font-sans antialiased; }
+:lang(gu) body, .gu { font-family: "Noto Sans Gujarati", "Noto Sans", sans-serif; }
+button, input, select { font: inherit; }
+*:focus-visible { outline: 4px solid #ffb000; outline-offset: 2px; }
+
+@keyframes pulse-ring { 0%{transform:scale(.8);opacity:1} 100%{transform:scale(2.2);opacity:0} }
+.pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .pulse-ring { animation: none; } }
