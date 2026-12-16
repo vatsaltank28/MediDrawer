@@ -82,7 +82,7 @@ export async function saveBottle(bottle: Bottle, medicine: Medicine, action: str
     const rest = await tx.objectStore('bottles').index('medicineId').count(old.medicineId);
     if (rest === 0) await tx.objectStore('medicines').delete(old.medicineId);
   }
-  await tx.objectStore('activity').add({ ts: now(), action, detail: `${medicine.name} ${bottle.potency} ${bottle.volumeMl}ml · ${bottle.id} · ${bottle.locationCode}` });
+  await tx.objectStore('activity').add({ ts: now(), action, detail: `${medicine.name} ${bottle.potency} ${bottle.volumeMl} · ${bottle.id} · ${bottle.locationCode}` });
   await tx.done;
 }
 
@@ -92,7 +92,7 @@ export async function deleteBottle(b: Bottle, medName: string) {
   await tx.objectStore('bottles').delete(b.id);
   const rest = await tx.objectStore('bottles').index('medicineId').count(b.medicineId);
   if (rest === 0) await tx.objectStore('medicines').delete(b.medicineId);
-  await tx.objectStore('activity').add({ ts: now(), action: 'bottleDeleted', detail: `${medName} ${b.potency} ${b.volumeMl}ml · ${b.id} · ${b.locationCode}` });
+  await tx.objectStore('activity').add({ ts: now(), action: 'bottleDeleted', detail: `${medName} ${b.potency} ${b.volumeMl} · ${b.id} · ${b.locationCode}` });
   await tx.done;
 }
 

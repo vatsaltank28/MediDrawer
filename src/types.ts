@@ -13,7 +13,7 @@ export interface Bottle {
   id: string;
   medicineId: string;
   potency: string;       // kept exactly as typed (30C, 200, 1M, Q ...)
-  volumeMl: number;
+  volumeMl: number | string; // 25, 100, 'red' or 'blue'
   drawer: number;        // 1..4
   sectionId: string;     // S1
   rowId: string;         // R1
@@ -45,6 +45,9 @@ export interface Activity {
   action: string;   // translation key
   detail: string;   // language-neutral detail
 }
+
+export const BOTTLE_SIZES = ['25', '100', 'red', 'blue'];
+export const fmtSize = (v: number | string) => (/^\d+(\.\d+)?$/.test(String(v)) ? `${v} ML` : String(v).toUpperCase());
 
 export type Lang = 'en' | 'gu';
 

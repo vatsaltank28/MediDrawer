@@ -1,3 +1,4 @@
+import { fmtSize } from '../types';
 import { useMemo, useState } from 'react';
 import { useData } from '../store';
 import { useT } from '../i18n';
@@ -146,7 +147,7 @@ export default function Home() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-xl font-bold leading-tight">{m?.name}</span>
                       {m?.altNames[0] && <span className="rounded-md bg-gray-100 px-2 text-base text-gray-700">{m.altNames[0]}</span>}
-                      <span className="text-lg text-gray-700">· {b.volumeMl} ML</span>
+                      <span className="text-lg text-gray-700">· {fmtSize(b.volumeMl)}</span>
                     </span>
                     <span className="mt-1 flex flex-wrap gap-2">
                       <span className="rounded-lg border border-brand/30 bg-teal-50 px-2 py-0.5 text-base font-bold text-brand">🗄 {t('drawerN', { n: b.drawer })} · {b.sectionId} · {b.rowId} · {b.positionId}</span>

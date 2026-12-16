@@ -1,3 +1,4 @@
+import { fmtSize } from '../types';
 import { useData } from '../store';
 import { useT } from '../i18n';
 import { Btn, statusColor } from '../components/ui';
@@ -22,7 +23,7 @@ export default function Locate({ bottleId }: { bottleId: string }) {
       <div className="rounded-2xl border-2 border-gray-300 bg-white p-4">
         <h1 className="text-3xl font-bold">{m?.name}</h1>
         <div className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold">
-          <span>{b.potency}</span><span>·</span><span>{b.volumeMl} ML</span>
+          <span>{b.potency}</span><span>·</span><span>{fmtSize(b.volumeMl)}</span>
           <span className={`rounded-lg border-2 px-3 py-0.5 text-lg ${statusColor[b.status]}`}>{t(`st_${b.status}`)}</span>
         </div>
       </div>

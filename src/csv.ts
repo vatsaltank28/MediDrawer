@@ -56,8 +56,8 @@ export function planImport(rows: Raw[], meds: Medicine[], bottles: Bottle[], dra
     const g = (k: string) => (r[k] ?? '').trim();
     for (const f of ['medicine_id', 'bottle_id', 'medicine_name', 'potency', 'volume_ml', 'drawer', 'section_id', 'row_id', 'position_id'])
       if (!g(f)) msgs.push({ k: 'err_missing', v: { f } });
-    const vol = Number(g('volume_ml')); const dr = Number(g('drawer'));
-    if (g('volume_ml') && !(vol > 0)) msgs.push({ k: 'err_number', v: { f: 'volume_ml' } });
+    const rawVol = g('volume_ml').toLowerCase(); const vol: number | string = /^\d+(\.\d+)?$/.test(rawVol) ? Number(rawVol) : rawVol; const dr = Number(g('drawer'));
+    if (rawVol && !(typeof vol === 'number' ? vol > 0 : ['red', 'blue'].includes(vol))) msgs.push({ k: 'err_number', v: { f: 'volume_ml' } });
     if (g('drawer') && !(Number.isInteger(dr) && dr >= 1 && dr <= 4)) msgs.push({ k: 'err_number', v: { f: 'drawer' } });
     const status = (g('status') || 'available').toLowerCase() as BottleStatus;
     if (!BOTTLE_STATUSES.includes(status)) msgs.push({ k: 'err_status' });

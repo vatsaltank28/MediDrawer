@@ -4,10 +4,9 @@ import { useT } from '../i18n';
 import { Btn, Chips, Confirm, Field, inputCls } from '../components/ui';
 import { Schematic } from '../components/DrawerView';
 import { deleteBottle, LocationTakenError, newId, now, saveBottle } from '../db';
-import { BOTTLE_STATUSES, LOC_RE, type Bottle, type BottleStatus, type Medicine } from '../types';
+import { BOTTLE_SIZES, BOTTLE_STATUSES, LOC_RE, type Bottle, type BottleStatus, type Medicine } from '../types';
 
 const POTENCIES = ['Q', '6', '30', '200', '1M', '10M'];
-const VOLUMES = [10, 15, 30, 100, 450];
 
 export default function BottleForm({ bottleId, medicineId }: { bottleId?: string; medicineId?: string }) {
   const { bottles, medicines, drawers, medById, go, refresh, toast } = useData();
@@ -33,7 +32,7 @@ export default function BottleForm({ bottleId, medicineId }: { bottleId?: string
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = t('required');
     if (!potency.trim()) e.potency = t('required');
-    if (!(Number(vol) > 0)) e.vol = t('invalidNumber');
+    if (!BOTTLE_SIZES.includes(vol)) e.vol = t('required');
     if (!code || !code.startsWith(`D${drawerNo}-`)) e.code = t('required');
     setErrs(e); if (Object.keys(e).length) return;
 
@@ -48,7 +47,7 @@ export default function BottleForm({ bottleId, medicineId }: { bottleId?: string
     };
     const [, , s, r, p] = LOC_RE.exec(code)!;
     const bottle: Bottle = {
-      id: orig?.id ?? newId('BTL'), medicineId: med.id, potency: potency.trim(), volumeMl: Number(vol),
+      id: orig?.id ?? newId('BTL'), medicineId: med.id, potency: potency.trim(), volumeMl: /^\d+$/.test(vol) ? Number(vol) : vol,
       drawer: drawerNo, sectionId: s, rowId: r, positionId: p, locationCode: code, status,
       dateAdded: orig?.dateAdded ?? ts, lastUpdated: ts,
     };
@@ -87,8 +86,7 @@ export default function BottleForm({ bottleId, medicineId }: { bottleId?: string
         <input className={`${inputCls} mt-2`} value={potency} onChange={(e) => setPotency(e.target.value)} />
       </Field>
       <Field label={t('volume')} error={errs.vol}>
-        <Chips options={VOLUMES.map(String)} value={vol} onChange={setVol} />
-        <input className={`${inputCls} mt-2`} inputMode="decimal" value={vol} onChange={(e) => setVol(e.target.value)} />
+        <Chips options={BOTTLE_SIZES} value={vol} onChange={setVol} render={(v) => (/^\d+$/.test(v) ? `${v} ML` : v.toUpperCase())} />
       </Field>
       <Field label={t('status')}>
         <Chips options={BOTTLE_STATUSES} value={status} onChange={setStatus} render={(s) => t(`st_${s}`)} />
