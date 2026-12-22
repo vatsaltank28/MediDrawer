@@ -40,7 +40,7 @@ export default function DataScreen({ lastBackup }: { lastBackup: string | null }
   const doImport = () => run(async () => {
     if (!plan || plan.errors.length || !plan.bottles.length) return;
     try {
-      await applyImport(plan.meds, plan.bottles, `+${plan.counts.new} ~${plan.counts.updated}`);
+      await applyImport(plan.meds, plan.bottles, `+${plan.counts.new} ~${plan.counts.updated}`, plan.drawers);
       await refresh(); setCsvRows(null);
       toast({ kind: 'ok', text: t('importDone', { n: plan.bottles.length }) });
     } catch { toast({ kind: 'err', text: t('saveFailed') }); await refresh(); }
@@ -98,6 +98,14 @@ export default function DataScreen({ lastBackup }: { lastBackup: string | null }
               <p className="mb-2 font-bold text-red-800">{t('importBlocked')}</p>
               <ul className="max-h-60 space-y-1 overflow-auto">
                 {plan.errors.map((e, i) => <li key={i}><b>{t('rowN', { n: e.row })}:</b> {e.msgs.map((m) => t(m.k, m.v)).join('; ')}</li>)}
+              </ul>
+            </div>
+          )}
+          {!plan.errors.length && plan.layout.length > 0 && (
+            <div className="mt-4 rounded-xl border-2 border-amber-600 bg-amber-50 p-3">
+              <p className="mb-2 font-bold">{t('layoutWillGrow')}</p>
+              <ul className="max-h-60 space-y-1 overflow-auto">
+                {plan.layout.map((c) => <li key={c.row}><b>{c.row}</b>: {c.from ? t('rowExtended', { from: c.from, to: c.to }) : t('rowNew', { n: c.to })}</li>)}
               </ul>
             </div>
           )}

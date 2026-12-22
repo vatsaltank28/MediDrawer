@@ -46,6 +46,7 @@ export interface Activity {
   detail: string;   // language-neutral detail
 }
 
+export const POTENCIES = ['Q', '6', '30', '200', '1M', '10M', '50M', 'CM'];
 export const BOTTLE_SIZES = ['25', '100', 'red', 'blue'];
 export const fmtSize = (v: number | string) => (/^\d+(\.\d+)?$/.test(String(v)) ? `${v} ML` : String(v).toUpperCase());
 

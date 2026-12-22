@@ -5,6 +5,7 @@ import { DataCtx, type Route } from './store';
 import type { Bottle, Drawer, Lang, Medicine } from './types';
 import { Toast, type ToastMsg } from './components/ui';
 import Home from './screens/Home';
+import Search from './screens/Search';
 import Locate from './screens/Locate';
 import BottleForm from './screens/BottleForm';
 import Drawers from './screens/Drawers';
@@ -44,9 +45,11 @@ export default function App() {
   const hasData = !!state?.bottles.length;
 
   const nav: { r: Route['name']; icon: string; label: string }[] = [
-    { r: 'home', icon: '🔍', label: t('home') }, { r: 'drawers', icon: '🗄️', label: t('drawers') },
+    { r: 'home', icon: '🏠', label: t('home') }, { r: 'search', icon: '🔍', label: t('search') }, { r: 'drawers', icon: '🗄️', label: t('drawers') },
     { r: 'data', icon: '💾', label: t('data') }, { r: 'history', icon: '🕘', label: t('history') },
   ];
+
+  const activeTab = route.name === 'locate' || route.name === 'form' ? route.from ?? 'home' : route.name;
 
   return (
     <LangCtx.Provider value={{ lang, t }}>
@@ -77,7 +80,7 @@ export default function App() {
           </div>
           <nav className="mx-auto hidden max-w-6xl gap-1 px-4 md:flex">
             {nav.map((n) => {
-              const active = route.name === n.r || (n.r === 'home' && ['locate', 'form'].includes(route.name));
+              const active = activeTab === n.r;
               return (
                 <button key={n.r} onClick={() => go({ name: n.r } as Route)} aria-current={active ? 'page' : undefined}
                   className={`min-h-12 border-b-4 px-5 text-lg font-semibold ${active ? 'border-brand text-brand' : 'border-transparent text-gray-600 hover:text-ink'}`}>
@@ -100,8 +103,9 @@ export default function App() {
             : (
               <DataCtx.Provider value={data}>
                 {route.name === 'home' && <Home />}
-                {route.name === 'locate' && <Locate bottleId={route.bottleId} />}
-                {route.name === 'form' && <BottleForm bottleId={route.bottleId} medicineId={route.medicineId} />}
+                {route.name === 'search' && <Search />}
+                {route.name === 'locate' && <Locate bottleId={route.bottleId} from={route.from} />}
+                {route.name === 'form' && <BottleForm key={route.bottleId ?? 'new'} bottleId={route.bottleId} medicineId={route.medicineId} from={route.from} />}
                 {route.name === 'drawers' && <Drawers />}
                 {route.name === 'data' && <DataScreen lastBackup={lastBackup} />}
                 {route.name === 'history' && <History />}
@@ -110,9 +114,9 @@ export default function App() {
         </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-gray-200 bg-white md:hidden">
-          <div className="mx-auto grid max-w-4xl grid-cols-4 pb-[env(safe-area-inset-bottom)]">
+          <div className="mx-auto grid max-w-4xl grid-cols-5 pb-[env(safe-area-inset-bottom)]">
             {nav.map((n) => {
-              const active = route.name === n.r || (n.r === 'home' && ['locate', 'form'].includes(route.name));
+              const active = activeTab === n.r;
               return (
                 <button key={n.r} onClick={() => go({ name: n.r } as Route)} aria-current={active ? 'page' : undefined}
                   className={`flex min-h-16 flex-col items-center justify-center text-sm font-bold sm:text-base ${active ? 'bg-teal-50 text-brand' : 'text-gray-700'}`}>

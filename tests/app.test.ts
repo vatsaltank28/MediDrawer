@@ -5,6 +5,7 @@ import * as db from '../src/db';
 import { inventoryToCsv, parseCsv, planImport, CSV_COLUMNS } from '../src/csv';
 import { readBackup } from '../src/backup';
 import { dictionaries } from '../src/i18n';
+import { findBottles, groupBySection, NO_FILTERS, potencyOptions, withPlace, withSearch, type Filters } from '../src/search';
 import { allLocations, type Bottle, type Drawer, type Medicine } from '../src/types';
 
 const ts = '2026-12-16T10:00:00.000Z';
@@ -120,10 +121,76 @@ describe('CSV', () => {
     const upd = plan([changed], 'update');
     expect(upd.counts.updated).toBe(1); expect(upd.bottles[0].potency).toBe('200');
   });
+  it('adds missing rows with the numbers in the file, filling skipped ones', async () => {
+    const p = plan([
+      row({ row_id: 'R4', position_id: 'P7' }),
+      row({ bottle_id: 'B10', row_id: 'R2', position_id: 'P9' }),
+      row({ bottle_id: 'B11', section_id: 'S3', row_id: 'R1', position_id: 'P3' }),
+    ]);
+    expect(p.errors).toEqual([]);
+    expect(p.layout).toEqual([
+      { row: 'D1-S1-R2', from: 4, to: 9 }, { row: 'D1-S1-R3', from: 0, to: 9 }, { row: 'D1-S1-R4', from: 0, to: 7 }, { row: 'D1-S3-R1', from: 0, to: 3 },
+    ]);
+    await db.applyImport(p.meds, p.bottles, 'test', p.drawers);
+    const all = await db.getAll();
+    expect(all.bottles).toHaveLength(3);
+    expect(all.drawers[0].sections[0].rows).toEqual([{ id: 'R1', positions: 5 }, { id: 'R2', positions: 9 }, { id: 'R3', positions: 9 }, { id: 'R4', positions: 7 }]);
+    expect(all.drawers[1]).toEqual(drawer(2));
+  });
+  it('builds the layout of an empty drawer and leaves it alone when nothing is missing', () => {
+    const empty = [1, 2, 3, 4].map(db.emptyDrawer);
+    const p = planImport(parseCsv([header, row({ section_id: 'S2', row_id: 'R1', position_id: 'P8' })].join('\n')).rows, [], [], empty, 'skip');
+    expect(p.errors).toEqual([]);
+    expect(p.drawers[0].sections).toEqual([{ id: 'S1', rows: [{ id: 'R1', positions: 10 }] }, { id: 'S2', rows: [{ id: 'R1', positions: 8 }] }]);
+    expect(plan([row({})]).drawers).toEqual([]);
+  });
+  it('still rejects nonsense numbers', () => {
+    for (const bad of [{ row_id: 'R700' }, { row_id: 'R0' }, { row_id: 'R07' }, { section_id: 'X1' }]) expect(codes(plan([row(bad)]))).toContain('err_location');
+  });
   it('import is applied atomically to IndexedDB', async () => {
     const p = plan([row({})]);
     await db.applyImport(p.meds, p.bottles, 'test');
     expect((await db.getAll()).bottles.map((b) => b.id)).toEqual(['B9']);
+  });
+});
+
+describe('Search', () => {
+  const meds = new Map([med('M1', 'Arnica', ['Leopard bane']), med('M2', 'Nux Vomica')].map((m) => [m.id, m]));
+  const at = (b: Bottle, dateAdded: string): Bottle => ({ ...b, dateAdded });
+  const all = [
+    at(btl('A', 'M1', 2, 'S1', 'R10', 'P2', '200', 25), '2026-01-03T00:00:00Z'),
+    at(btl('B', 'M2', 1, 'S2', 'R1', 'P10', 'cm', 100), '2026-01-01T00:00:00Z'),
+    at(btl('C', 'M1', 2, 'S1', 'R2', 'P1', '50M', 25), '2026-01-02T00:00:00Z'),
+    at(btl('D', 'M2', 1, 'S2', 'R1', 'P9', '30', 100), '2026-01-04T00:00:00Z'),
+  ];
+  const ids = (f: Partial<Filters>) => findBottles(all, meds, { ...NO_FILTERS, ...f }).map((b) => b.id).join('');
+
+  it('sorts by name, time added and place', () => {
+    expect(ids({ sort: 'nameAsc' })).toBe('ACDB');
+    expect(ids({ sort: 'nameDesc' })).toBe('DBAC');
+    expect(ids({ sort: 'addedAsc' })).toBe('BCAD');
+    expect(ids({ sort: 'addedDesc' })).toBe('DACB');
+    expect(ids({ sort: 'location' })).toBe('DBCA'); // P9 before P10, R2 before R10
+  });
+  it('combines name, potency and size', () => {
+    expect(ids({ q: 'leopard' })).toBe('AC');
+    expect(ids({ q: 'arnica 200' })).toBe('A');
+    expect(ids({ potency: 'CM' })).toBe('B');
+    expect(ids({ q: 'nux', size: '100', potency: '30' })).toBe('D');
+    expect(ids({ q: 'nux', size: '25' })).toBe('');
+  });
+  it('filters by drawer and section, but a search covers all bottles', () => {
+    const placed = withPlace(NO_FILTERS, 1, 'S2');
+    expect(ids(placed)).toBe('DB');
+    expect(ids(withSearch(placed, { q: 'arnica' }))).toBe('AC');
+    expect(withPlace({ ...NO_FILTERS, q: 'x', sort: 'location' }, 3)).toEqual({ ...NO_FILTERS, drawer: 3, sort: 'location' });
+  });
+  it('groups by section, then row', () => {
+    const g = groupBySection(findBottles(all, meds, { ...NO_FILTERS, sort: 'location' }));
+    expect(g.map((x) => [x.key, x.count, x.rows.map((r) => r.row)])).toEqual([['D1-S2', 2, ['R1']], ['D2-S1', 2, ['R2', 'R10']]]);
+  });
+  it('offers 50M and CM once each, in order', () => {
+    expect(potencyOptions(all)).toEqual(['Q', '6', '30', '200', '1M', '10M', '50M', 'CM']);
   });
 });
 

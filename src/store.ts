@@ -2,8 +2,11 @@ import { createContext, useContext } from 'react';
 import type { Bottle, Drawer, Medicine } from './types';
 import type { ToastMsg } from './components/ui';
 
+/** Screen that Back returns to. */
+export type Origin = 'home' | 'search';
 export type Route =
-  | { name: 'home' } | { name: 'locate'; bottleId: string } | { name: 'form'; bottleId?: string; medicineId?: string }
+  | { name: 'home' } | { name: 'search' }
+  | { name: 'locate'; bottleId: string; from?: Origin } | { name: 'form'; bottleId?: string; medicineId?: string; from?: Origin }
   | { name: 'drawers' } | { name: 'data' } | { name: 'history' };
 
 export interface AppData {

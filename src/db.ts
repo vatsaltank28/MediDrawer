@@ -113,10 +113,11 @@ export async function savePhoto(drawer: Drawer, blob: Blob) {
   await tx.done;
 }
 
-/** Apply a batch of medicine/bottle upserts atomically (CSV import). All or nothing. */
-export async function applyImport(meds: Medicine[], bottles: Bottle[], detail: string) {
+/** Apply a batch of medicine/bottle upserts and drawer layout additions atomically (CSV import). All or nothing. */
+export async function applyImport(meds: Medicine[], bottles: Bottle[], detail: string, drawers: Drawer[] = []) {
   const d = await db();
-  const tx = d.transaction(['bottles', 'medicines', 'activity'], 'readwrite');
+  const tx = d.transaction(['bottles', 'medicines', 'drawers', 'activity'], 'readwrite');
+  for (const x of drawers) await tx.objectStore('drawers').put(x);
   for (const m of meds) await tx.objectStore('medicines').put(m);
   for (const b of bottles) await tx.objectStore('bottles').put(b);
   await tx.objectStore('activity').add({ ts: now(), action: 'csvImported', detail });

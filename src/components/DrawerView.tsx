@@ -50,8 +50,10 @@ export function PhotoView({ drawer, url, highlight, onTap, showAll, dim }: {
 }
 
 /** Schematic map derived only from the saved layout: front of drawer at the bottom. */
-export function Schematic({ drawer, highlight, occupied, onPick, compact }: {
-  drawer: Drawer; highlight?: string; occupied?: Map<string, string>; onPick?: (code: string) => void; compact?: boolean;
+export function Schematic({ drawer, highlight, occupied, onPick, compact, pickOccupied, onHover }: {
+  drawer: Drawer; highlight?: string; occupied?: Map<string, string>; onPick?: (code: string, el: HTMLElement) => void; compact?: boolean;
+  /** Make the filled positions clickable instead of the free ones. */
+  pickOccupied?: boolean; onHover?: (code: string | null, el?: HTMLElement) => void;
 }) {
   const { t } = useT();
   if (!drawer.sections.length) return <p className="rounded-xl bg-amber-50 p-4 text-lg">{t('noLayout')}</p>;
@@ -68,12 +70,17 @@ export function Schematic({ drawer, highlight, occupied, onPick, compact }: {
                 {Array.from({ length: r.positions }, (_, i) => {
                   const code = locationCode(drawer.id, s.id, r.id, `P${i + 1}`);
                   const isHl = code === highlight; const holder = occupied?.get(code);
-                  const disabled = !!onPick && !!holder && !isHl;
+                  const disabled = !!onPick && (pickOccupied ? !holder : !!holder && !isHl);
                   return (
-                    <button key={code} type="button" disabled={!onPick || disabled} onClick={() => onPick?.(code)} title={code} aria-label={`${code}${holder ? ' ' + t('occupied') : ''}`}
+                    <button key={code} type="button" disabled={!onPick || disabled} onClick={(e) => onPick?.(code, e.currentTarget)} title={onHover && holder ? undefined : code}
+                      aria-label={`${code}${holder ? ' ' + (pickOccupied ? holder : t('occupied')) : ''}`}
+                      onPointerEnter={(e) => { if (holder && e.pointerType === 'mouse') onHover?.(code, e.currentTarget); }}
+                      onPointerLeave={(e) => { if (e.pointerType === 'mouse') onHover?.(null); }}
+                      onFocus={(e) => { if (holder && e.currentTarget.matches(':focus-visible')) onHover?.(code, e.currentTarget); }}
+                      onBlur={() => onHover?.(null)}
                       className={`${compact ? 'h-8 w-8 text-xs' : 'h-11 w-11 text-sm'} rounded-full border-2 font-bold
                         ${isHl ? 'border-black bg-hl text-black ring-4 ring-black' : holder ? 'border-gray-600 bg-gray-500 text-white' : 'border-gray-500 bg-white text-gray-700'}
-                        ${onPick && !disabled ? 'hover:bg-teal-100' : ''}`}>
+                        ${onPick && !disabled ? (pickOccupied ? 'hover:bg-brand' : 'hover:bg-teal-100') : ''}`}>
                       {i + 1}
                     </button>
                   );

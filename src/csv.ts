@@ -22,10 +22,53 @@ export function inventoryToCsv(meds: Medicine[], bottles: Bottle[]) {
 }
 
 export interface RowError { row: number; msgs: { k: TKey; v?: Record<string, string> }[] }
+export interface LayoutChange { row: string; from: number; to: number } // from 0 = new row
 export interface ImportPlan {
+  drawers: Drawer[]; layout: LayoutChange[]; // layout growth needed by the imported bottles
   errors: RowError[];
   meds: Medicine[]; bottles: Bottle[];
   counts: { new: number; updated: number; unchanged: number; skipped: number };
+}
+
+// Same limit as the layout editor for positions; also stops a typo like R700 from creating hundreds of rows.
+const MAX = { S: 20, R: 60, P: 60 };
+const canAdd = (id: string) => { const n = Number(id.slice(1)); return n >= 1 && n <= MAX[id[0] as keyof typeof MAX] && id === `${id[0]}${n}`; };
+
+/** Add the sections, rows and positions these bottles need. Skipped numbers are filled in, as the editor expects S1..Sn and R1..Rn. */
+export function growLayouts(drawers: Drawer[], bottles: Bottle[]): { drawers: Drawer[]; layout: LayoutChange[] } {
+  const layout: LayoutChange[] = [];
+  const num = (id: string) => Number(id.slice(1));
+  const changed = drawers.flatMap((d) => {
+    const before = layout.length;
+    const need = new Map<string, Map<string, number>>();
+    for (const b of bottles) {
+      if (b.drawer !== d.id || drawerHasLocation(d, b.sectionId, b.rowId, b.positionId)) continue;
+      const rows = need.get(b.sectionId) ?? new Map<string, number>();
+      need.set(b.sectionId, rows.set(b.rowId, Math.max(rows.get(b.rowId) ?? 0, num(b.positionId))));
+    }
+    if (!need.size) return [];
+    const sections = d.sections.map((s) => ({ ...s, rows: s.rows.map((r) => ({ ...r })) }));
+    for (let i = 1; i <= Math.max(...[...need.keys()].map(num)); i++)
+      if (!sections.some((s) => s.id === `S${i}`)) sections.push({ id: `S${i}`, rows: [] });
+    sections.sort((a, b) => num(a.id) - num(b.id));
+    for (const s of sections) {
+      const rows = need.get(s.id) ?? new Map<string, number>();
+      const old = new Map(s.rows.map((r) => [r.id, r.positions]));
+      const last = Math.max(s.rows.length ? 0 : 1, ...[...rows.keys()].map(num));
+      for (let i = 1; i <= last; i++) {
+        const id = `R${i}`;
+        const row = s.rows.find((r) => r.id === id);
+        if (row) row.positions = Math.max(row.positions, rows.get(id) ?? 0);
+        // A row the file does not mention copies the row before it, like "Add row" does.
+        else s.rows.push({ id, positions: rows.get(id) ?? s.rows.find((r) => r.id === `R${i - 1}`)?.positions ?? 10 });
+      }
+      s.rows.sort((a, b) => num(a.id) - num(b.id));
+      for (const r of s.rows) if (r.positions !== old.get(r.id))
+        layout.push({ row: `D${d.id}-${s.id}-${r.id}`, from: old.get(r.id) ?? 0, to: r.positions });
+    }
+    return layout.length > before ? [{ ...d, sections }] : [];
+  });
+  return { drawers: changed, layout };
 }
 
 type Raw = Record<string, string>;
@@ -74,7 +117,7 @@ export function planImport(rows: Raw[], meds: Medicine[], bottles: Bottle[], dra
       if (g('location_code') && g('location_code').toUpperCase() !== code) msgs.push({ k: 'err_locMismatch' });
       const m = LOC_RE.exec(code);
       const drawer = drawers.find((d) => d.id === dr);
-      if (!m || !drawer || !drawerHasLocation(drawer, m[2], m[3], m[4])) msgs.push({ k: 'err_location' });
+      if (!m || !drawer || !(drawerHasLocation(drawer, m[2], m[3], m[4]) || [m[2], m[3], m[4]].every(canAdd))) msgs.push({ k: 'err_location' });
       const other = seenPos.get(code);
       if (other) msgs.push({ k: 'err_dupPos' }); else seenPos.set(code, id);
     }
@@ -112,5 +155,5 @@ export function planImport(rows: Raw[], meds: Medicine[], bottles: Bottle[], dra
     } else holder.set(b.locationCode, b.id);
   }
   errors.sort((a, b) => a.row - b.row);
-  return { errors, meds: [...outM.values()], bottles: outB, counts };
+  return { ...growLayouts(drawers, outB), errors, meds: [...outM.values()], bottles: outB, counts };
 }

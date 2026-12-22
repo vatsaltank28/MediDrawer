@@ -61,13 +61,15 @@ export function Toast({ msg, onDone }: { msg: ToastMsg; onDone: () => void }) {
   );
 }
 
-export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
+/** Use `group` around buttons: a <label> would pass clicks on its text to the first button. */
+export function Field({ label, error, children, group }: { label: string; error?: string; children: ReactNode; group?: boolean }) {
+  const Tag = group ? 'div' : 'label';
   return (
-    <label className="block">
+    <Tag className="block" {...(group ? { role: 'group', 'aria-label': label } : {})}>
       <span className="mb-1 block text-lg font-bold">{label}</span>
       {children}
       {error && <span className="mt-1 block font-bold text-red-700">{error}</span>}
-    </label>
+    </Tag>
   );
 }
 
